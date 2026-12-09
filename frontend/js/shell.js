@@ -211,7 +211,7 @@ if (!window.Vue) {
       },
       async fireCut(cut) {
         const path = cut.path;
-        const body = buildCutBody(cut.cut, this.sessionCode, this.streamId);
+        const body = buildCutBody(cut.cut, this.sessionCode, this.streamId, this.chunkBody, this.encoding);
         const needAuth = cut.cut !== 15 || true;
         try {
           const res = await request(path, {
@@ -219,7 +219,15 @@ if (!window.Vue) {
             body,
             token: needAuth ? this.token : undefined,
           });
-          this.pendingText = res.detail || "切口待写";
+          if (cut.cut === 4) {
+            this.lastIngest = res;
+            this.pendingText = res.wrote
+              ? `切口 4：完整内层一次成型，正式块 ${res.blocks_confirmed} 条`
+              : `切口 4：${res.reason || res.detail}，正式册零增，隔离草稿 #${res.isolated_id ?? "—"}`;
+            await this.loadSession(this.sessionCode);
+          } else {
+            this.pendingText = res.detail || "切口待写";
+          }
         } catch (err) {
           this.error = err.message;
         }

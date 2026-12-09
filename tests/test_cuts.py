@@ -10,6 +10,9 @@ def test_fifteen_cuts_registered():
 def test_each_cut_pending(authed):
     client, headers = authed
     for mod in MODULES:
+        if mod.CUT_NO == 4:
+            # 切口 4 已落实现，待写断言改由 test_inner_deflate_trunc 覆盖
+            continue
         if mod.CUT_NO == 15:
             response = client.post(mod.PATH, headers=headers, json={})
         elif mod.CUT_NO == 10:

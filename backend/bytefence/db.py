@@ -80,6 +80,16 @@ CREATE TABLE IF NOT EXISTS ingest_rejects (
   byte_len INTEGER NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS decode_confirmations (
+  id INTEGER PRIMARY KEY,
+  session_code TEXT NOT NULL,
+  stream_id TEXT NOT NULL,
+  digest TEXT NOT NULL,
+  official_ids TEXT NOT NULL DEFAULT '[]',
+  confirmed_at TEXT NOT NULL,
+  UNIQUE (session_code, digest)
+);
+
 CREATE TABLE IF NOT EXISTS memory_stability_log (
   id INTEGER PRIMARY KEY,
   captured_at TEXT NOT NULL,
@@ -109,9 +119,11 @@ def db_path() -> Path:
 def connect() -> sqlite3.Connection:
     path = db_path()
     path.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(path)
+    conn = sqlite3.connect(path, timeout=5.0)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
+    # 多路解码器争用同一库时，写锁等待而非立即报 database is locked。
+    conn.execute("PRAGMA busy_timeout = 5000")
     return conn
 
 

@@ -65,9 +65,20 @@ export const IngestDesk = {
           <h3>半包缓冲</h3>
           <ul><li v-for="(line, idx) in bufferLines" :key="idx">{{ line }}</li></ul>
           <div v-if="lastIngest" class="ingest-result">
-            <p>追加 {{ lastIngest.appended }} 字节，正式帧 {{ lastIngest.frames_ok }}</p>
-            <p v-if="lastIngest.rejects && lastIngest.rejects.length">拒收 {{ lastIngest.rejects.length }} 段</p>
-            <p>缓冲 {{ lastIngest.buffer_len }} 字节</p>
+            <template v-if="lastIngest.cut !== 4">
+              <p>追加 {{ lastIngest.appended }} 字节，正式帧 {{ lastIngest.frames_ok }}</p>
+              <p v-if="lastIngest.rejects && lastIngest.rejects.length">拒收 {{ lastIngest.rejects.length }} 段</p>
+              <p>缓冲 {{ lastIngest.buffer_len }} 字节</p>
+            </template>
+            <template v-else>
+              <p class="trunc-verdict">
+                切口 4 · {{ lastIngest.truncated ? '内层截断' : '内层完整' }} ·
+                {{ lastIngest.wrote ? '正式块 ' + lastIngest.blocks_confirmed + ' 条' : '正式册零增' }}
+              </p>
+              <p class="trunc-verdict">
+                隔离草稿 #{{ lastIngest.isolated_id ?? '—' }} · 拒绝尾延迟 {{ lastIngest.latency_ms }} ms（预算 {{ lastIngest.reject_tail_budget_ms }} ms）
+              </p>
+            </template>
           </div>
         </div>
       </div>

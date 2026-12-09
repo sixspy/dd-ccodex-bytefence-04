@@ -60,6 +60,21 @@ def _build_sample_hex(sample_code: str) -> str:
             b"dict-bytes",
             {"record_id": "REC-DICT-01", "title": "字典引用样例", "body": "0x0005 指向 0x0004"},
         ).hex()
+    if sample_code == "SMP-DEFLATE-TRUNC-04":
+        # 切口 4 复现：内层 deflate 在约三分之二处截断；半截压缩流不是合法块。
+        inner_payload = json.dumps(
+            {
+                "record_id": "REC-DEFLATE-TRUNC-04",
+                "title": "截断压缩内层",
+                "body": "inner deflate truncated mid stream",
+            },
+            ensure_ascii=False,
+            separators=(",", ":"),
+        ).encode("utf-8")
+        inner_tlv = pack_tlv(TAG_PAYLOAD, inner_payload)
+        compressed = zlib.compress(inner_tlv)
+        cut_at = max(1, (len(compressed) * 2) // 3)
+        return encode_container(1, [(TAG_DEFLATE, compressed[:cut_at])]).hex()
     return ""
 
 

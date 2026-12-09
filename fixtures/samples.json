@@ -42,6 +42,13 @@
     "hex_preview": "4246303201000100"
   },
   {
+    "sample_code": "SMP-DEFLATE-TRUNC-04",
+    "title": "内层 deflate 半截截断",
+    "kind": "deflate",
+    "note": "0x0003 压缩流中途截断，半截不是缩短版合法块",
+    "hex_preview": ""
+  },
+  {
     "sample_code": "SMP-STRESS-07",
     "title": "字典引用合法样例",
     "kind": "stress",

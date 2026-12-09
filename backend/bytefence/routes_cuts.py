@@ -28,6 +28,8 @@ router = APIRouter(prefix="/api/fence", tags=["编解码空桩"])
 class SessionHexIn(BaseModel):
     session_code: str
     hex_body: str = ""
+    stream_id: str = "default"
+    encoding: str = "hex"
 
 
 class SessionStreamIn(BaseModel):
@@ -79,7 +81,14 @@ def depth_bomb_route(body: SessionHexIn, user: dict = Depends(user_dep)):
 
 @router.post("/codec/inner-deflate/trunc-drop")
 def inner_deflate_route(body: SessionHexIn, user: dict = Depends(user_dep)):
-    return _finish(drop_deflate_trunc, body.session_code, body.hex_body, operator=user["display_name"])
+    return _finish(
+        drop_deflate_trunc,
+        body.session_code,
+        body.hex_body,
+        operator=user["display_name"],
+        stream_id=body.stream_id,
+        encoding=body.encoding,
+    )
 
 
 @router.post("/codec/crc-misalign/block")

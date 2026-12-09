@@ -32,6 +32,11 @@ TAG_LABEL = {
 DEFAULT_MAX_DEPTH = 12
 DEFAULT_MAX_TLV = 256
 
+# 单块内层压缩解压上限，防压缩炸弹拖垮拒绝路径的尾延迟
+MAX_INFLATE_BYTES = 8 * 1024 * 1024
+
+DEFLATE_TRUNC_REASON = "压缩块截断"
+
 PARTIAL_REASONS = frozenset(
     {"数据过短", "标签或长度截断", "声明长度超出缓冲"},
 )
@@ -104,6 +109,46 @@ def _crc32_bytes(data: bytes) -> int:
     return zlib.crc32(data) & 0xFFFFFFFF
 
 
+def inflate_strict(value: bytes, limit: int = MAX_INFLATE_BYTES) -> tuple[bytes | None, str | None]:
+    """严格展开内层 deflate。
+
+    返回 (expanded, None) 仅当压缩流完整收尾（eof 已到）；半截流一律视为截断，
+    绝不把半截压缩流当作缩短版合法块。展开超限视为压缩炸弹。
+    分片喂入 + max_length 截断，确保炸弹无法一次性撑爆拒绝路径的内存。
+    """
+    if not value:
+        return None, DEFLATE_TRUNC_REASON
+    obj = zlib.decompressobj()
+    out = bytearray()
+    view = memoryview(value)
+    step = 256
+    try:
+        for offset in range(0, len(value), step):
+            piece = view[offset : offset + step]
+            room = limit + 1 - len(out)
+            if room <= 0:
+                return None, "压缩块展开超限"
+            out.extend(obj.decompress(piece, room))
+            if len(out) > limit:
+                return None, "压缩块展开超限"
+            if obj.eof:
+                break
+        if not obj.eof:
+            # 数据已耗尽但流未收尾：内层压缩流在半截处断掉
+            return None, DEFLATE_TRUNC_REASON
+        if obj.unused_data:
+            # 压缩流收尾后仍有尾随字节，不是单一压缩块
+            return None, "压缩块尾随字节"
+        rest = obj.flush()
+        if len(out) + len(rest) > limit:
+            return None, "压缩块展开超限"
+        out.extend(rest)
+    except zlib.error:
+        # 头部损坏 / 非法 deflate 数据
+        return None, "压缩块无法展开"
+    return bytes(out), None
+
+
 def _parse_tlv_sequence(
     buf: bytes,
     offset: int,
@@ -158,10 +203,9 @@ def _parse_tlv_sequence(
                 return nodes, err, pos
 
         elif tag == TAG_DEFLATE:
-            try:
-                expanded = zlib.decompress(value)
-            except zlib.error:
-                return nodes, "压缩块无法展开", pos
+            expanded, derr = inflate_strict(value)
+            if derr:
+                return nodes, derr, pos
             children, err, _ = _parse_tlv_sequence(
                 expanded,
                 0,
